@@ -18,7 +18,7 @@ import type {
 } from '../types';
 import { formatHebrewDate, getLicenseStatus, hasTimeOverlap } from '../utils/fleetHelpers';
 
-const STORAGE_KEY = 'givon_fleet_portal_v1';
+const STORAGE_KEY = 'givon_fleet_portal_v2';
 
 interface PersistedState {
   vehicles: Vehicle[];
@@ -95,6 +95,20 @@ interface NewVehiclePayload {
   image: string;
 }
 
+interface UpdateVehiclePayload {
+  plateNumber: string;
+  model: string;
+  year: number;
+  category: Vehicle['category'];
+  poolGroup: Vehicle['poolGroup'];
+  odometer: number;
+  fuelType: string;
+  seats: number;
+  status: VehicleStatus;
+  maintenanceNote?: string;
+  image: string;
+}
+
 interface FleetContextValue {
   vehicles: Vehicle[];
   users: User[];
@@ -123,6 +137,7 @@ interface FleetContextValue {
 
   // Admin: Fleet CRUD
   addVehicle: (payload: NewVehiclePayload) => { ok: boolean; error?: string };
+  updateVehicle: (vehicleId: string, updates: UpdateVehiclePayload) => { ok: boolean; error?: string };
   updateVehicleStatus: (vehicleId: string, status: VehicleStatus, note?: string) => void;
   deleteVehicle: (vehicleId: string) => void;
 
@@ -433,6 +448,49 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [vehicles, pushToast]
   );
 
+  const updateVehicle = useCallback(
+    (vehicleId: string, updates: UpdateVehiclePayload) => {
+      const normalizedPlate = updates.plateNumber.trim();
+      if (!normalizedPlate) return { ok: false, error: 'יש להזין מספר רכב' };
+      if (!updates.model.trim()) return { ok: false, error: 'יש להזין דגם רכב' };
+      if (vehicles.some((v) => v.id !== vehicleId && v.plateNumber === normalizedPlate)) {
+        return { ok: false, error: 'מספר רכב זה כבר שייך לרכב אחר במאגר' };
+      }
+
+      setVehicles((prev) =>
+        prev.map((v) =>
+          v.id === vehicleId
+            ? {
+                ...v,
+                plateNumber: normalizedPlate,
+                model: updates.model.trim(),
+                year: updates.year,
+                category: updates.category,
+                poolGroup: updates.poolGroup,
+                odometer: Math.max(0, updates.odometer),
+                fuelType: updates.fuelType.trim() || 'בנזין',
+                seats: Math.max(2, updates.seats),
+                status: updates.status,
+                maintenanceNote:
+                  updates.status === 'maintenance'
+                    ? updates.maintenanceNote?.trim() || 'בטיפול / השבתה זמנית'
+                    : undefined,
+                image: updates.image.trim() || v.image,
+              }
+            : v
+        )
+      );
+
+      pushToast({
+        type: 'success',
+        title: 'פרטי הרכב עודכנו בהצלחה',
+        message: `${updates.model.trim()} (${normalizedPlate})`,
+      });
+      return { ok: true };
+    },
+    [vehicles, pushToast]
+  );
+
   const updateVehicleStatus = useCallback(
     (vehicleId: string, status: VehicleStatus, note?: string) => {
       setVehicles((prev) =>
@@ -574,6 +632,7 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     rejectBooking,
     submitTripReturn,
     addVehicle,
+    updateVehicle,
     updateVehicleStatus,
     deleteVehicle,
     addUser,

@@ -67,7 +67,7 @@ export interface TripReport {
   submittedAt: string;
 }
 
-export type ActiveTab = 'fleet' | 'requests' | 'triplog' | 'users' | 'admin_fleet';
+export type ActiveTab = 'fleet' | 'requests' | 'triplog' | 'reports' | 'users' | 'admin_fleet';
 
 export type AppRole = 'user' | 'admin';
 

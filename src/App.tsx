@@ -7,6 +7,7 @@ import { BookingModal } from './components/BookingModal';
 import { FleetGrid } from './components/FleetGrid';
 import { HeroStats } from './components/HeroStats';
 import { Navbar } from './components/Navbar';
+import { ReportsPanel } from './components/ReportsPanel';
 import { RequestsPanel } from './components/RequestsPanel';
 import { ReturnTripModal } from './components/ReturnTripModal';
 import { RoleLoginModal } from './components/RoleLoginModal';
@@ -42,6 +43,7 @@ function PortalContent() {
               <RequestsPanel onOpenReturnModal={(b) => setReturnBooking(b)} />
             )}
             {activeTab === 'triplog' && <TripLogPanel />}
+            {activeTab === 'reports' && <ReportsPanel />}
             {activeTab === 'users' && role === 'admin' && <AdminUsersPanel />}
             {activeTab === 'admin_fleet' && role === 'admin' && <AdminFleetPanel />}
           </motion.div>

@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import {
+  BarChart3,
   CarFront,
   ClipboardCheck,
   FileSpreadsheet,
@@ -43,6 +44,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenRoleModal }) => {
       badge: role === 'admin' ? pendingCount : userActiveOrPending,
     },
     { id: 'triplog', label: 'יומן נסיעות', icon: <FileSpreadsheet className="w-4 h-4" /> },
+    { id: 'reports', label: 'דוחות', icon: <BarChart3 className="w-4 h-4" /> },
     { id: 'users', label: 'משתמשים', icon: <Users className="w-4 h-4" />, adminOnly: true },
     { id: 'admin_fleet', label: 'ניהול צי', icon: <Settings2 className="w-4 h-4" />, adminOnly: true },
   ];
@@ -87,7 +89,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenRoleModal }) => {
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className={`relative flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-2 text-xs lg:text-sm font-semibold transition-colors cursor-pointer ${
+                  className={`relative flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 lg:px-3 py-2 text-xs lg:text-sm font-semibold transition-colors cursor-pointer ${
                     isActive ? 'text-slate-900' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
