@@ -6,6 +6,7 @@ import { AdminUsersPanel } from './components/AdminUsersPanel';
 import { BookingModal } from './components/BookingModal';
 import { FleetGrid } from './components/FleetGrid';
 import { HeroStats } from './components/HeroStats';
+import { MonthlyPlannerPanel } from './components/MonthlyPlannerPanel';
 import { Navbar } from './components/Navbar';
 import { ReportsPanel } from './components/ReportsPanel';
 import { RequestsPanel } from './components/RequestsPanel';
@@ -42,6 +43,7 @@ function PortalContent() {
             {activeTab === 'requests' && (
               <RequestsPanel onOpenReturnModal={(b) => setReturnBooking(b)} />
             )}
+            {activeTab === 'planner' && <MonthlyPlannerPanel />}
             {activeTab === 'triplog' && <TripLogPanel />}
             {activeTab === 'reports' && <ReportsPanel />}
             {activeTab === 'users' && role === 'admin' && <AdminUsersPanel />}

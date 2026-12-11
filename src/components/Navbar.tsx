@@ -2,6 +2,7 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import {
   BarChart3,
+  CalendarDays,
   CarFront,
   ClipboardCheck,
   FileSpreadsheet,
@@ -36,13 +37,14 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenRoleModal }) => {
     badge?: number;
     adminOnly?: boolean;
   }[] = [
-    { id: 'fleet', label: 'מאגר הרכבים', icon: <CarFront className="w-4 h-4" /> },
+    { id: 'fleet', label: 'מאגר רכבים', icon: <CarFront className="w-4 h-4" /> },
     {
       id: 'requests',
-      label: role === 'admin' ? 'בקשות והקצאות' : 'הנסיעות שלי',
+      label: role === 'admin' ? 'הקצאות' : 'הנסיעות שלי',
       icon: <ClipboardCheck className="w-4 h-4" />,
       badge: role === 'admin' ? pendingCount : userActiveOrPending,
     },
+    { id: 'planner', label: 'תכנון חודשי', icon: <CalendarDays className="w-4 h-4" /> },
     { id: 'triplog', label: 'יומן נסיעות', icon: <FileSpreadsheet className="w-4 h-4" /> },
     { id: 'reports', label: 'דוחות', icon: <BarChart3 className="w-4 h-4" /> },
     { id: 'users', label: 'משתמשים', icon: <Users className="w-4 h-4" />, adminOnly: true },
@@ -54,7 +56,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenRoleModal }) => {
 
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/85 backdrop-blur-xl">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-[1400px] px-3 sm:px-6 lg:px-8">
         <div className="flex h-16 items-center justify-between gap-3">
           {/* Brand */}
           <div className="flex items-center gap-3 shrink-0">
@@ -74,7 +76,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenRoleModal }) => {
                   מאגר תפעולי
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 hidden sm:block">
+              <p className="text-[11px] text-slate-500 hidden xl:block">
                 פורטל הזמנות, הקצאות ודיווחי נסיעה
               </p>
             </div>
@@ -89,7 +91,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenRoleModal }) => {
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className={`relative flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 lg:px-3 py-2 text-xs lg:text-sm font-semibold transition-colors cursor-pointer ${
+                  className={`relative flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-2 lg:px-2.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
                     isActive ? 'text-slate-900' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >

@@ -1,4 +1,4 @@
-import type { Booking, TripReport, User, Vehicle } from '../types';
+import type { Booking, TripReport, User, Vehicle, VehicleUnavailability } from '../types';
 
 export const BUILTIN_VEHICLE_IMAGES = [
   { label: 'קיה פיקנטו', path: 'vehicles/kia-picanto.jpg' },
@@ -367,6 +367,56 @@ export const INITIAL_BOOKINGS: Booking[] = [
     createdAt: new Date(Date.now() - 340 * 3600 * 1000).toISOString(),
     reviewedAt: new Date(Date.now() - 338 * 3600 * 1000).toISOString(),
   },
+  {
+    id: 'b-demo-future-pending-1',
+    vehicleId: 'v-43537104',
+    userId: 'u-demo-2',
+    date: getRelativeDate(2),
+    startTime: '07:30',
+    endTime: '17:30',
+    location: 'אתר שטח דרום',
+    purpose: 'בדיקות פריסה ושינוע ציוד',
+    status: 'pending',
+    createdAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
+  },
+  {
+    id: 'b-demo-future-approved-1',
+    vehicleId: 'v-88434803',
+    userId: 'u-demo-1',
+    date: getRelativeDate(3),
+    startTime: '08:30',
+    endTime: '16:00',
+    location: 'קמפוס הרצליה פיתוח',
+    purpose: 'סדנת תיאום טכנית עם צוות פיתוח',
+    status: 'approved',
+    createdAt: new Date(Date.now() - 24 * 3600 * 1000).toISOString(),
+    reviewedAt: new Date(Date.now() - 20 * 3600 * 1000).toISOString(),
+  },
+  {
+    id: 'b-demo-future-approved-2',
+    vehicleId: 'v-15391204',
+    userId: 'u-demo-3',
+    date: getRelativeDate(8),
+    startTime: '09:00',
+    endTime: '15:30',
+    location: 'מכון בדיקות מרכז',
+    purpose: 'הובלת דגמי בדיקה וציוד מדידה',
+    status: 'approved',
+    createdAt: new Date(Date.now() - 36 * 3600 * 1000).toISOString(),
+    reviewedAt: new Date(Date.now() - 30 * 3600 * 1000).toISOString(),
+  },
+  {
+    id: 'b-demo-future-pending-2',
+    vehicleId: 'v-84831703',
+    userId: 'u-demo-1',
+    date: getRelativeDate(12),
+    startTime: '08:00',
+    endTime: '18:00',
+    location: 'חיפה — מתחם מת"מ',
+    purpose: 'ביקורת מערכות וסיור ספקים',
+    status: 'pending',
+    createdAt: new Date(Date.now() - 1 * 3600 * 1000).toISOString(),
+  },
 ];
 
 export const INITIAL_TRIP_REPORTS: TripReport[] = [
@@ -451,6 +501,36 @@ export const INITIAL_TRIP_REPORTS: TripReport[] = [
     returnTime: '15:55',
     notes: 'נסיעה ארוכה — הכל תקין',
     submittedAt: new Date(Date.now() - 330 * 3600 * 1000).toISOString(),
+  },
+];
+
+export const INITIAL_UNAVAILABILITIES: VehicleUnavailability[] = [
+  {
+    id: 'unav-demo-1',
+    vehicleId: 'v-48845403',
+    startDate: getRelativeDate(4),
+    endDate: getRelativeDate(5),
+    reason: 'טיפול תקופתי',
+    notes: 'טיפול 45,000 ק"מ + החלפת בלמים במוסך מורשה',
+    createdAt: new Date(Date.now() - 48 * 3600 * 1000).toISOString(),
+  },
+  {
+    id: 'unav-demo-2',
+    vehicleId: 'v-84790603',
+    startDate: getRelativeDate(10),
+    endDate: getRelativeDate(10),
+    reason: 'טסט / רישוי',
+    notes: 'מבחן רישוי שנתי (טסט) — הנהג המשנע תואם',
+    createdAt: new Date(Date.now() - 40 * 3600 * 1000).toISOString(),
+  },
+  {
+    id: 'unav-demo-3',
+    vehicleId: 'v-89920703',
+    startDate: getRelativeDate(16),
+    endDate: getRelativeDate(17),
+    reason: 'שריון מיוחד',
+    notes: 'שריון תפעולי מיוחד לפרויקט בדיקות שדה',
+    createdAt: new Date(Date.now() - 30 * 3600 * 1000).toISOString(),
   },
 ];
 

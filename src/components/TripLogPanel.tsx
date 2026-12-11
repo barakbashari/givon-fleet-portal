@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Download, MapPin, Route, Search } from 'lucide-react';
+import { Download, FileSpreadsheet, MapPin, Route, Search } from 'lucide-react';
 import { useFleet } from '../context/FleetContext';
+import { downloadExcelWorkbook } from '../utils/excelExport';
 import { formatHebrewDate, formatNumber } from '../utils/fleetHelpers';
 import { LicensePlate } from './LicensePlate';
 
@@ -66,6 +67,38 @@ export const TripLogPanel: React.FC = () => {
     URL.revokeObjectURL(url);
   };
 
+  const exportExcel = () => {
+    downloadExcelWorkbook(`givon-trip-log-${new Date().toISOString().slice(0, 10)}.xlsx`, [
+      {
+        name: 'יומן נסיעות',
+        headers: [
+          'תאריך החזרה',
+          'שעת החזרה',
+          'נהג',
+          'דגם רכב',
+          'מספר רכב',
+          'יעד',
+          'ק"מ התחלה',
+          'ק"מ החזרה',
+          'מרחק (ק"מ)',
+          'הערות',
+        ],
+        rows: enriched.map(({ report, vehicle, driver }) => [
+          formatHebrewDate(report.returnDate),
+          report.returnTime,
+          driver?.fullName ?? 'לא ידוע',
+          vehicle?.model ?? 'רכב',
+          vehicle?.plateNumber ?? '',
+          report.destination,
+          report.startOdometer,
+          report.endOdometer,
+          report.distanceKm,
+          report.notes ?? '',
+        ]),
+      },
+    ]);
+  };
+
   return (
     <div className="space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm">
@@ -91,12 +124,23 @@ export const TripLogPanel: React.FC = () => {
             type="button"
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
+            onClick={exportExcel}
+            disabled={enriched.length === 0}
+            className="flex items-center gap-1.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 px-4 py-2 text-xs font-bold text-white transition-colors cursor-pointer"
+          >
+            <FileSpreadsheet className="w-4 h-4" />
+            <span>ייצוא לאקסל (.xlsx)</span>
+          </motion.button>
+          <motion.button
+            type="button"
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
             onClick={exportCsv}
             disabled={enriched.length === 0}
-            className="flex items-center gap-1.5 rounded-2xl bg-slate-900 hover:bg-blue-600 disabled:bg-slate-300 px-4 py-2 text-xs font-bold text-white transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-white hover:bg-slate-50 disabled:bg-slate-100 px-3.5 py-2 text-xs font-bold text-slate-700 transition-colors cursor-pointer"
           >
             <Download className="w-4 h-4" />
-            <span>ייצוא לאקסל (CSV)</span>
+            <span>CSV</span>
           </motion.button>
         </div>
       </div>

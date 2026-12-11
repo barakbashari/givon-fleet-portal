@@ -17,6 +17,7 @@ import {
 import { useFleet } from '../context/FleetContext';
 import type { PoolGroup, TripReport, User, Vehicle, VehicleCategory } from '../types';
 import { downloadCsv } from '../utils/csvExport';
+import { downloadExcelWorkbook } from '../utils/excelExport';
 import { formatHebrewDate, formatNumber, getLicenseStatus, getTodayISO } from '../utils/fleetHelpers';
 import { LicensePlate } from './LicensePlate';
 
@@ -430,6 +431,214 @@ export const ReportsPanel: React.FC = () => {
     );
   };
 
+  const vehiclesHeaders = [
+    'מספר רכב',
+    'דגם',
+    'שנה',
+    'קטגוריה',
+    'קבוצת מאגר',
+    'הזמנות',
+    'נסיעות שהושלמו',
+    'סה"כ ק"מ בתקופה',
+    'ממוצע ק"מ לנסיעה',
+    'מד מרחק נוכחי',
+    'החזרה אחרונה',
+  ];
+  const vehiclesRows = () =>
+    vehicleStats.map((s) => [
+      s.vehicle.plateNumber,
+      s.vehicle.model,
+      s.vehicle.year,
+      s.vehicle.category,
+      s.vehicle.poolGroup,
+      s.bookingsCount,
+      s.tripsCount,
+      s.totalKm,
+      s.avgKm,
+      s.vehicle.odometer,
+      s.lastReturnDate ? formatHebrewDate(s.lastReturnDate) : '—',
+    ]);
+
+  const driversHeaders = [
+    'שם מלא',
+    'מחלקה',
+    'תוקף רישיון',
+    'סטטוס רישיון',
+    'נסיעות שהושלמו',
+    'בקשות פעילות/ממתינות',
+    'בקשות שנדחו',
+    'סה"כ ק"מ',
+    'ממוצע ק"מ לנסיעה',
+    'רכב עיקרי',
+    'נסיעה אחרונה',
+  ];
+  const driversRows = () =>
+    driverStats.map((s) => [
+      s.user.fullName,
+      s.dept,
+      formatHebrewDate(s.user.licenseExpiry),
+      s.lic.label,
+      s.tripsCount,
+      s.activeOrPending,
+      s.rejected,
+      s.totalKm,
+      s.avgKm,
+      s.primaryVehicleLabel,
+      s.lastTripDate ? formatHebrewDate(s.lastTripDate) : '—',
+    ]);
+
+  const departmentsHeaders = [
+    'מחלקה',
+    'נהגים רשומים',
+    'רישיון פג תוקף',
+    'נסיעות שהושלמו',
+    'סה"כ ק"מ',
+    'ממוצע ק"מ לנסיעה',
+    'אחוז מהצי (%)',
+    'יעד מרכזי',
+  ];
+  const departmentsRows = () =>
+    departmentStats.map((d) => [
+      d.department,
+      d.driversCount,
+      d.expiredDrivers,
+      d.tripsCount,
+      d.totalKm,
+      d.avgKm,
+      `${d.sharePct}%`,
+      d.topDestination,
+    ]);
+
+  const exportVehiclesExcel = () => {
+    downloadExcelWorkbook(`givon-vehicles-report-${getTodayISO()}.xlsx`, [
+      { name: 'דוח רכבים', headers: vehiclesHeaders, rows: vehiclesRows() },
+    ]);
+  };
+
+  const exportDriversExcel = () => {
+    downloadExcelWorkbook(`givon-drivers-report-${getTodayISO()}.xlsx`, [
+      { name: 'דוח נהגים', headers: driversHeaders, rows: driversRows() },
+    ]);
+  };
+
+  const exportDepartmentsExcel = () => {
+    downloadExcelWorkbook(`givon-departments-report-${getTodayISO()}.xlsx`, [
+      { name: 'דוח מחלקות', headers: departmentsHeaders, rows: departmentsRows() },
+      {
+        name: 'קבוצות מאגר',
+        headers: ['קבוצת מאגר', 'מספר רכבים', 'נסיעות', 'סה"כ ק"מ', 'אחוז מהצי'],
+        rows: poolGroupStats.map((pg) => [
+          pg.poolGroup,
+          pg.vehiclesCount,
+          pg.tripsCount,
+          pg.totalKm,
+          `${pg.sharePct}%`,
+        ]),
+      },
+    ]);
+  };
+
+  const exportFullWorkbookExcel = () => {
+    downloadExcelWorkbook(`givon-fleet-analytics-${getTodayISO()}.xlsx`, [
+      {
+        name: 'סיכום כללי',
+        headers: ['מדד', 'ערך'],
+        rows: [
+          ['סה"כ נסיעות מדווחות', totalTrips],
+          ['סה"כ ק"מ מצטבר', totalKm],
+          ['ממוצע ק"מ לנסיעה', avgKm],
+          ['רכבים פעילים בתקופה', `${activeVehiclesUsed}/${scopedVehicles.length} (${fleetUtilizationPct}%)`],
+          ['טווח תאריכים', fromDate || toDate ? `${fromDate || 'התחלה'} עד ${toDate || 'היום'}` : 'כל התקופה'],
+          ['קבוצת מאגר מסוננת', groupFilter],
+          ['מחלקה מסוננת', deptFilter],
+        ],
+      },
+      { name: 'לפי רכב', headers: vehiclesHeaders, rows: vehiclesRows() },
+      { name: 'לפי נהג', headers: driversHeaders, rows: driversRows() },
+      { name: 'לפי מחלקה', headers: departmentsHeaders, rows: departmentsRows() },
+      {
+        name: 'מטריצה רוחבית',
+        headers: ['מחלקה', ...CATEGORIES, 'סה"כ ק"מ', 'סה"כ נסיעות'],
+        rows: matrixRows.map((row) => [
+          row.department,
+          ...row.cells.map((c) => (c.trips > 0 ? `${c.km} ק"מ (${c.trips})` : '0')),
+          row.totalKm,
+          row.totalTrips,
+        ]),
+      },
+      {
+        name: 'פירוט נסיעות',
+        headers: [
+          'תאריך החזרה',
+          'שעת החזרה',
+          'נהג',
+          'מחלקה',
+          'מספר רכב',
+          'דגם רכב',
+          'קטגוריה',
+          'קבוצת מאגר',
+          'יעד',
+          'מד התחלה',
+          'מד סיום',
+          'מרחק (ק"מ)',
+          'הערות',
+        ],
+        rows: filteredReports.map((r) => {
+          const v = vehicleMap.get(r.vehicleId);
+          const u = userMap.get(r.userId);
+          return [
+            formatHebrewDate(r.returnDate),
+            r.returnTime,
+            u?.fullName ?? 'לא ידוע',
+            u?.department ?? 'כללי',
+            v?.plateNumber ?? '',
+            v?.model ?? '',
+            v?.category ?? '',
+            v?.poolGroup ?? '',
+            r.destination,
+            r.startOdometer,
+            r.endOdometer,
+            r.distanceKm,
+            r.notes ?? '',
+          ];
+        }),
+      },
+    ]);
+  };
+
+  const exportSingleDrilldownExcel = (target: DrilldownTarget, reports: TripReport[]) => {
+    const label =
+      target.kind === 'vehicle'
+        ? target.vehicle.plateNumber
+        : target.kind === 'driver'
+        ? target.user.fullName
+        : target.department;
+
+    downloadExcelWorkbook(`givon-detail-${label}-${getTodayISO()}.xlsx`, [
+      {
+        name: label,
+        headers: ['תאריך', 'שעה', 'נהג', 'מחלקה', 'רכב', 'מספר רכב', 'יעד', 'ק"מ התחלה', 'ק"מ החזרה', 'מרחק (ק"מ)', 'הערות'],
+        rows: reports.map((r) => {
+          const v = vehicleMap.get(r.vehicleId);
+          const u = userMap.get(r.userId);
+          return [
+            formatHebrewDate(r.returnDate),
+            r.returnTime,
+            u?.fullName ?? 'לא ידוע',
+            u?.department ?? 'כללי',
+            v?.model ?? '',
+            v?.plateNumber ?? '',
+            r.destination,
+            r.startOdometer,
+            r.endOdometer,
+            r.distanceKm,
+            r.notes ?? '',
+          ];
+        }),
+      },
+    ]);
+  };
+
   const maxVehicleKm = Math.max(...vehicleStats.map((v) => v.totalKm), 1);
   const maxDriverKm = Math.max(...driverStats.map((d) => d.totalKm), 1);
 
@@ -460,7 +669,7 @@ export const ReportsPanel: React.FC = () => {
                 מרכז דוחות ואנליטיקה רוחבית
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                חתכים מפורטים לפי רכב, נהג, מחלקה וקבוצת מאגר — עם ייצוא ישיר ל-Excel (CSV) והדפסה ל-PDF
+                חתכים מפורטים לפי רכב, נהג, מחלקה וקבוצת מאגר — עם ייצוא מלא לאקסל (.xlsx), CSV והדפסה ל-PDF
               </p>
             </div>
           </div>
@@ -468,11 +677,19 @@ export const ReportsPanel: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2 no-print">
             <button
               type="button"
+              onClick={exportFullWorkbookExcel}
+              className="flex items-center gap-1.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition-colors cursor-pointer"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+              <span>ייצוא לאקסל (.xlsx)</span>
+            </button>
+            <button
+              type="button"
               onClick={exportCrossMatrixCsv}
               className="flex items-center gap-1.5 rounded-2xl bg-slate-900 hover:bg-blue-600 px-3.5 py-2 text-xs font-bold text-white transition-colors cursor-pointer"
             >
               <Download className="w-4 h-4" />
-              <span>ייצוא דוח רוחבי (CSV)</span>
+              <span>CSV</span>
             </button>
             <button
               type="button"
@@ -644,14 +861,24 @@ export const ReportsPanel: React.FC = () => {
           <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-sm font-extrabold text-slate-900">רכבים מובילים בנסועה (ק"מ)</h3>
-              <button
-                type="button"
-                onClick={exportVehiclesCsv}
-                className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer no-print"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>ייצוא דוח רכבים (CSV)</span>
-              </button>
+              <div className="flex items-center gap-2 no-print">
+                <button
+                  type="button"
+                  onClick={exportVehiclesExcel}
+                  className="flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  <span>אקסל (.xlsx)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={exportVehiclesCsv}
+                  className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>CSV</span>
+                </button>
+              </div>
             </div>
             <div className="space-y-2.5">
               {vehicleStats.slice(0, 6).map((s) => {
@@ -747,14 +974,24 @@ export const ReportsPanel: React.FC = () => {
           <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm">
             <div className="flex items-center justify-between mb-4">
               <h3 className="text-sm font-extrabold text-slate-900">שימוש לפי נהג (ק"מ)</h3>
-              <button
-                type="button"
-                onClick={exportDriversCsv}
-                className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer no-print"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>ייצוא דוח נהגים (CSV)</span>
-              </button>
+              <div className="flex items-center gap-2 no-print">
+                <button
+                  type="button"
+                  onClick={exportDriversExcel}
+                  className="flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  <span>אקסל (.xlsx)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={exportDriversCsv}
+                  className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>CSV</span>
+                </button>
+              </div>
             </div>
             <div className="space-y-2.5">
               {driverStats.map((d) => {
@@ -847,14 +1084,24 @@ export const ReportsPanel: React.FC = () => {
           <div className="overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-sm">
             <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
               <h3 className="text-sm font-extrabold text-slate-900">פילוח שימושים לפי מחלקה</h3>
-              <button
-                type="button"
-                onClick={exportDepartmentsCsv}
-                className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer no-print"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>ייצוא דוח מחלקות (CSV)</span>
-              </button>
+              <div className="flex items-center gap-2 no-print">
+                <button
+                  type="button"
+                  onClick={exportDepartmentsExcel}
+                  className="flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5" />
+                  <span>אקסל (.xlsx)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={exportDepartmentsCsv}
+                  className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>CSV</span>
+                </button>
+              </div>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-right text-sm">
@@ -1009,49 +1256,90 @@ export const ReportsPanel: React.FC = () => {
           </div>
 
           {/* Export Hub */}
-          <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm no-print">
-            <h3 className="text-sm font-extrabold text-slate-900 mb-3">מרכז הפקת דוחות להורדה</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-              <button
-                type="button"
-                onClick={exportVehiclesCsv}
-                className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-blue-600 hover:text-white hover:border-blue-600 py-3 px-4 text-xs font-bold text-slate-800 transition-all cursor-pointer"
-              >
-                <Download className="w-4 h-4" />
-                <span>דוח רכבים (CSV)</span>
-              </button>
-              <button
-                type="button"
-                onClick={exportDriversCsv}
-                className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-blue-600 hover:text-white hover:border-blue-600 py-3 px-4 text-xs font-bold text-slate-800 transition-all cursor-pointer"
-              >
-                <Download className="w-4 h-4" />
-                <span>דוח נהגים (CSV)</span>
-              </button>
-              <button
-                type="button"
-                onClick={exportDepartmentsCsv}
-                className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-slate-50 hover:bg-blue-600 hover:text-white hover:border-blue-600 py-3 px-4 text-xs font-bold text-slate-800 transition-all cursor-pointer"
-              >
-                <Download className="w-4 h-4" />
-                <span>דוח מחלקות (CSV)</span>
-              </button>
-              <button
-                type="button"
-                onClick={exportCrossMatrixCsv}
-                className="flex items-center justify-center gap-2 rounded-2xl bg-slate-900 hover:bg-blue-600 py-3 px-4 text-xs font-bold text-white transition-all cursor-pointer"
-              >
-                <Download className="w-4 h-4" />
-                <span>דוח רוחבי מלא (CSV)</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white hover:bg-slate-100 py-3 px-4 text-xs font-bold text-slate-800 transition-all cursor-pointer"
-              >
-                <Printer className="w-4 h-4" />
-                <span>הדפסה / PDF</span>
-              </button>
+          <div className="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm no-print space-y-4">
+            <h3 className="text-sm font-extrabold text-slate-900">מרכז הפקת דוחות להורדה</h3>
+            <div>
+              <p className="text-xs font-bold text-emerald-700 mb-2">ייצוא אקסל מעוצב (.xlsx · RTL)</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                <button
+                  type="button"
+                  onClick={exportVehiclesExcel}
+                  className="flex items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 py-3 px-4 text-xs font-bold text-emerald-800 transition-all cursor-pointer"
+                >
+                  <FileSpreadsheet className="w-4 h-4" />
+                  <span>דוח רכבים (.xlsx)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={exportDriversExcel}
+                  className="flex items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 py-3 px-4 text-xs font-bold text-emerald-800 transition-all cursor-pointer"
+                >
+                  <FileSpreadsheet className="w-4 h-4" />
+                  <span>דוח נהגים (.xlsx)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={exportDepartmentsExcel}
+                  className="flex items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 py-3 px-4 text-xs font-bold text-emerald-800 transition-all cursor-pointer"
+                >
+                  <FileSpreadsheet className="w-4 h-4" />
+                  <span>דוח מחלקות (.xlsx)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={exportFullWorkbookExcel}
+                  className="flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 hover:bg-emerald-700 py-3 px-4 text-xs font-bold text-white shadow-sm transition-all cursor-pointer"
+                >
+                  <FileSpreadsheet className="w-4 h-4" />
+                  <span>חוברת אקסל מלאה (6 גיליונות)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white hover:bg-slate-100 py-3 px-4 text-xs font-bold text-slate-800 transition-all cursor-pointer"
+                >
+                  <Printer className="w-4 h-4" />
+                  <span>הדפסה / PDF</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-slate-100">
+              <p className="text-xs font-bold text-slate-500 mb-2">ייצוא טקסט (CSV)</p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <button
+                  type="button"
+                  onClick={exportVehiclesCsv}
+                  className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-200/70 py-2 px-3 text-xs font-bold text-slate-700 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>רכבים (CSV)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={exportDriversCsv}
+                  className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-200/70 py-2 px-3 text-xs font-bold text-slate-700 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>נהגים (CSV)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={exportDepartmentsCsv}
+                  className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-200/70 py-2 px-3 text-xs font-bold text-slate-700 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>מחלקות (CSV)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={exportCrossMatrixCsv}
+                  className="flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-200/70 py-2 px-3 text-xs font-bold text-slate-700 cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  <span>דוח רוחבי (CSV)</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -1094,12 +1382,21 @@ export const ReportsPanel: React.FC = () => {
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
+                    onClick={() => exportSingleDrilldownExcel(drilldown, drilldownReports)}
+                    disabled={drilldownReports.length === 0}
+                    className="flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:bg-slate-700 px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5" />
+                    <span>אקסל (.xlsx)</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => exportSingleDrilldownCsv(drilldown, drilldownReports)}
                     disabled={drilldownReports.length === 0}
                     className="flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:bg-slate-700 px-3 py-1.5 text-xs font-bold text-white cursor-pointer"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    <span>ייצוא CSV</span>
+                    <span>CSV</span>
                   </button>
                   <button
                     type="button"

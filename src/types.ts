@@ -67,7 +67,31 @@ export interface TripReport {
   submittedAt: string;
 }
 
-export type ActiveTab = 'fleet' | 'requests' | 'triplog' | 'reports' | 'users' | 'admin_fleet';
+export type UnavailabilityReason =
+  | 'טיפול תקופתי'
+  | 'טסט / רישוי'
+  | 'תקלה / תיקון'
+  | 'שריון מיוחד'
+  | 'אחר';
+
+export interface VehicleUnavailability {
+  id: string;
+  vehicleId: string;
+  startDate: string; // YYYY-MM-DD
+  endDate: string; // YYYY-MM-DD
+  reason: UnavailabilityReason;
+  notes?: string;
+  createdAt: string;
+}
+
+export type ActiveTab =
+  | 'fleet'
+  | 'requests'
+  | 'planner'
+  | 'triplog'
+  | 'reports'
+  | 'users'
+  | 'admin_fleet';
 
 export type AppRole = 'user' | 'admin';
 

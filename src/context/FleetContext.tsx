@@ -3,6 +3,7 @@ import {
   DEFAULT_ADMIN_PIN,
   INITIAL_BOOKINGS,
   INITIAL_TRIP_REPORTS,
+  INITIAL_UNAVAILABILITIES,
   INITIAL_USERS,
   INITIAL_VEHICLES,
 } from '../data/initialData';
@@ -12,19 +13,22 @@ import type {
   Booking,
   ToastItem,
   TripReport,
+  UnavailabilityReason,
   User,
   Vehicle,
   VehicleStatus,
+  VehicleUnavailability,
 } from '../types';
 import { formatHebrewDate, getLicenseStatus, hasTimeOverlap } from '../utils/fleetHelpers';
 
-const STORAGE_KEY = 'givon_fleet_portal_v2';
+const STORAGE_KEY = 'givon_fleet_portal_v3';
 
 interface PersistedState {
   vehicles: Vehicle[];
   users: User[];
   bookings: Booking[];
   tripReports: TripReport[];
+  unavailabilities: VehicleUnavailability[];
   adminPin: string;
   role: AppRole;
   currentUserId: string;
@@ -41,6 +45,9 @@ function loadInitialState(): PersistedState {
           users: parsed.users,
           bookings: Array.isArray(parsed.bookings) ? parsed.bookings : INITIAL_BOOKINGS,
           tripReports: Array.isArray(parsed.tripReports) ? parsed.tripReports : INITIAL_TRIP_REPORTS,
+          unavailabilities: Array.isArray(parsed.unavailabilities)
+            ? parsed.unavailabilities
+            : INITIAL_UNAVAILABILITIES,
           adminPin: typeof parsed.adminPin === 'string' && parsed.adminPin ? parsed.adminPin : DEFAULT_ADMIN_PIN,
           role: parsed.role === 'admin' ? 'admin' : 'user',
           currentUserId:
@@ -58,6 +65,7 @@ function loadInitialState(): PersistedState {
     users: INITIAL_USERS,
     bookings: INITIAL_BOOKINGS,
     tripReports: INITIAL_TRIP_REPORTS,
+    unavailabilities: INITIAL_UNAVAILABILITIES,
     adminPin: DEFAULT_ADMIN_PIN,
     role: 'user',
     currentUserId: INITIAL_USERS[0].id,
@@ -109,11 +117,20 @@ interface UpdateVehiclePayload {
   image: string;
 }
 
+interface NewUnavailabilityPayload {
+  vehicleId: string;
+  startDate: string;
+  endDate: string;
+  reason: UnavailabilityReason;
+  notes?: string;
+}
+
 interface FleetContextValue {
   vehicles: Vehicle[];
   users: User[];
   bookings: Booking[];
   tripReports: TripReport[];
+  unavailabilities: VehicleUnavailability[];
   role: AppRole;
   currentUser: User | null;
   activeTab: ActiveTab;
@@ -140,6 +157,8 @@ interface FleetContextValue {
   updateVehicle: (vehicleId: string, updates: UpdateVehiclePayload) => { ok: boolean; error?: string };
   updateVehicleStatus: (vehicleId: string, status: VehicleStatus, note?: string) => void;
   deleteVehicle: (vehicleId: string) => void;
+  addUnavailability: (payload: NewUnavailabilityPayload) => { ok: boolean; error?: string };
+  deleteUnavailability: (id: string) => void;
 
   // Admin: Users CRUD
   addUser: (fullName: string, licenseExpiry: string, department?: string) => { ok: boolean; error?: string };
@@ -160,6 +179,7 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [users, setUsers] = useState<User[]>(initial.users);
   const [bookings, setBookings] = useState<Booking[]>(initial.bookings);
   const [tripReports, setTripReports] = useState<TripReport[]>(initial.tripReports);
+  const [unavailabilities, setUnavailabilities] = useState<VehicleUnavailability[]>(initial.unavailabilities);
   const [adminPin, setAdminPin] = useState<string>(initial.adminPin);
   const [role, setRole] = useState<AppRole>(initial.role);
   const [currentUserId, setCurrentUserId] = useState<string>(initial.currentUserId);
@@ -172,6 +192,7 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       users,
       bookings,
       tripReports,
+      unavailabilities,
       adminPin,
       role,
       currentUserId,
@@ -181,7 +202,7 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     } catch {
       // ignore storage quota errors
     }
-  }, [vehicles, users, bookings, tripReports, adminPin, role, currentUserId]);
+  }, [vehicles, users, bookings, tripReports, unavailabilities, adminPin, role, currentUserId]);
 
   const dismissToast = useCallback((id: string) => {
     setToasts((prev) => prev.filter((t) => t.id !== id));
@@ -266,6 +287,15 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       if (vehicle.status === 'maintenance') {
         return { ok: false, error: 'הרכב נמצא כעת בטיפול או בבדיקה ואינו זמין להזמנה' };
       }
+      const blocked = unavailabilities.find(
+        (u) => u.vehicleId === payload.vehicleId && payload.date >= u.startDate && payload.date <= u.endDate
+      );
+      if (blocked) {
+        return {
+          ok: false,
+          error: `הרכב חסום בתאריך זה (${blocked.reason}: ${formatHebrewDate(blocked.startDate)}–${formatHebrewDate(blocked.endDate)}).`,
+        };
+      }
       if (payload.startTime >= payload.endTime) {
         return { ok: false, error: 'שעת הסיום חייבת להיות מאוחרת משעת ההתחלה' };
       }
@@ -298,7 +328,7 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       });
       return { ok: true };
     },
-    [currentUser, vehicles, bookings, pushToast]
+    [currentUser, vehicles, bookings, unavailabilities, pushToast]
   );
 
   const cancelBooking = useCallback(
@@ -513,7 +543,44 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     (vehicleId: string) => {
       setVehicles((prev) => prev.filter((v) => v.id !== vehicleId));
       setBookings((prev) => prev.filter((b) => b.vehicleId !== vehicleId || b.status === 'completed'));
+      setUnavailabilities((prev) => prev.filter((u) => u.vehicleId !== vehicleId));
       pushToast({ type: 'warning', title: 'הרכב הוסר מהמאגר' });
+    },
+    [pushToast]
+  );
+
+  const addUnavailability = useCallback(
+    (payload: NewUnavailabilityPayload) => {
+      if (!payload.vehicleId) return { ok: false, error: 'יש לבחור רכב' };
+      if (!payload.startDate || !payload.endDate) return { ok: false, error: 'יש לבחור טווח תאריכים' };
+      if (payload.endDate < payload.startDate) {
+        return { ok: false, error: 'תאריך הסיום חייב להיות מאוחר או שווה לתאריך ההתחלה' };
+      }
+      const vehicle = vehicles.find((v) => v.id === payload.vehicleId);
+      const item: VehicleUnavailability = {
+        id: `unav-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        vehicleId: payload.vehicleId,
+        startDate: payload.startDate,
+        endDate: payload.endDate,
+        reason: payload.reason,
+        notes: payload.notes?.trim() || undefined,
+        createdAt: new Date().toISOString(),
+      };
+      setUnavailabilities((prev) => [item, ...prev]);
+      pushToast({
+        type: 'warning',
+        title: 'נרשמה אי-זמינות לרכב',
+        message: `${vehicle?.model ?? ''} (${payload.reason})`,
+      });
+      return { ok: true };
+    },
+    [vehicles, pushToast]
+  );
+
+  const deleteUnavailability = useCallback(
+    (id: string) => {
+      setUnavailabilities((prev) => prev.filter((u) => u.id !== id));
+      pushToast({ type: 'info', title: 'חסימת התאריכים הוסרה' });
     },
     [pushToast]
   );
@@ -567,17 +634,18 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const exportBackupJson = useCallback(() => {
     return JSON.stringify(
       {
-        version: 1,
+        version: 2,
         exportedAt: new Date().toISOString(),
         vehicles,
         users,
         bookings,
         tripReports,
+        unavailabilities,
       },
       null,
       2
     );
-  }, [vehicles, users, bookings, tripReports]);
+  }, [vehicles, users, bookings, tripReports, unavailabilities]);
 
   const importBackupJson = useCallback(
     (jsonText: string) => {
@@ -590,6 +658,7 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         setUsers(data.users);
         setBookings(Array.isArray(data.bookings) ? data.bookings : []);
         setTripReports(Array.isArray(data.tripReports) ? data.tripReports : []);
+        setUnavailabilities(Array.isArray(data.unavailabilities) ? data.unavailabilities : []);
         if (data.users[0]?.id) setCurrentUserId(data.users[0].id);
         pushToast({ type: 'success', title: 'הנתונים יובאו בהצלחה' });
         return { ok: true };
@@ -605,6 +674,7 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setUsers(INITIAL_USERS);
     setBookings(INITIAL_BOOKINGS);
     setTripReports(INITIAL_TRIP_REPORTS);
+    setUnavailabilities(INITIAL_UNAVAILABILITIES);
     setAdminPin(DEFAULT_ADMIN_PIN);
     setCurrentUserId(INITIAL_USERS[0].id);
     pushToast({ type: 'info', title: 'נתוני המערכת אופסו לברירת המחדל' });
@@ -615,6 +685,7 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     users,
     bookings,
     tripReports,
+    unavailabilities,
     role,
     currentUser,
     activeTab,
@@ -635,6 +706,8 @@ export const FleetProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     updateVehicle,
     updateVehicleStatus,
     deleteVehicle,
+    addUnavailability,
+    deleteUnavailability,
     addUser,
     updateUser,
     deleteUser,
