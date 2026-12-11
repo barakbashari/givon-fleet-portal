@@ -300,11 +300,63 @@ export const MonthlyPlannerPanel: React.FC = () => {
     return { approved, dispatched, pending, unavailable };
   }, [daySummaryMap, todayISO]);
 
+  const monthOptions = useMemo(() => {
+    const opts: { year: number; month: number; key: string; label: string }[] = [];
+    for (let offset = -6; offset <= 12; offset++) {
+      const d = new Date(todayDate.getFullYear(), todayDate.getMonth() + offset, 1);
+      const y = d.getFullYear();
+      const m = d.getMonth();
+      opts.push({
+        year: y,
+        month: m,
+        key: `${y}-${m}`,
+        label: `${MONTHS_HE[m]} ${y}`,
+      });
+    }
+    return opts;
+  }, [todayDate]);
+
+  const calendarMonthTitle = useMemo(() => {
+    if (mode === 'month') {
+      return `${MONTHS_HE[monthCursor.month]} ${monthCursor.year}`;
+    }
+    const firstIso = calendarDays[0]?.iso;
+    const lastIso = calendarDays[calendarDays.length - 1]?.iso;
+    if (!firstIso || !lastIso) {
+      return `${MONTHS_HE[todayDate.getMonth()]} ${todayDate.getFullYear()}`;
+    }
+    const first = parseISODate(firstIso);
+    const last = parseISODate(lastIso);
+    if (first.getFullYear() === last.getFullYear() && first.getMonth() === last.getMonth()) {
+      return `${MONTHS_HE[first.getMonth()]} ${first.getFullYear()}`;
+    }
+    if (first.getFullYear() === last.getFullYear()) {
+      return `${MONTHS_HE[first.getMonth()]} – ${MONTHS_HE[last.getMonth()]} ${last.getFullYear()}`;
+    }
+    return `${MONTHS_HE[first.getMonth()]} ${first.getFullYear()} – ${MONTHS_HE[last.getMonth()]} ${last.getFullYear()}`;
+  }, [mode, monthCursor, calendarDays, todayDate]);
+
   const shiftMonth = (delta: number) => {
+    if (mode === 'rolling30') {
+      const d = new Date(todayDate.getFullYear(), todayDate.getMonth() + delta, 1);
+      setMode('month');
+      setMonthCursor({ year: d.getFullYear(), month: d.getMonth() });
+      return;
+    }
     setMonthCursor((prev) => {
       const d = new Date(prev.year, prev.month + delta, 1);
       return { year: d.getFullYear(), month: d.getMonth() };
     });
+  };
+
+  const jumpToMonth = (year: number, month: number) => {
+    setMode('month');
+    setMonthCursor({ year, month });
+  };
+
+  const jumpToToday = () => {
+    setMonthCursor({ year: todayDate.getFullYear(), month: todayDate.getMonth() });
+    setSelectedDay(todayISO);
   };
 
   const openBlockModalForDay = (iso: string) => {
@@ -489,39 +541,6 @@ export const MonthlyPlannerPanel: React.FC = () => {
                 תצוגה חודשית
               </button>
             </div>
-
-            {mode === 'month' && (
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => shiftMonth(-1)}
-                  className="rounded-xl border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100 cursor-pointer"
-                  aria-label="חודש קודם"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-                <span className="min-w-[110px] text-center text-xs font-extrabold text-slate-900">
-                  {MONTHS_HE[monthCursor.month]} {monthCursor.year}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => shiftMonth(1)}
-                  className="rounded-xl border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100 cursor-pointer"
-                  aria-label="חודש הבא"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setMonthCursor({ year: todayDate.getFullYear(), month: todayDate.getMonth() })
-                  }
-                  className="rounded-xl bg-slate-100 hover:bg-slate-200 px-2.5 py-1.5 text-[11px] font-bold text-slate-700 cursor-pointer"
-                >
-                  החודש
-                </button>
-              </div>
-            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -582,6 +601,71 @@ export const MonthlyPlannerPanel: React.FC = () => {
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
         {/* 7-Column Calendar */}
         <div className="xl:col-span-8 rounded-3xl border border-slate-200/90 bg-white p-3 sm:p-4 shadow-sm">
+          {/* Prominent Month Header & Always-Visible Navigation */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-3 mb-3 border-b border-slate-100">
+            <div className="flex items-center gap-2.5">
+              <h3
+                data-testid="calendar-month-title"
+                className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight"
+              >
+                {calendarMonthTitle}
+              </h3>
+              <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-700 ring-1 ring-blue-600/15">
+                {mode === 'rolling30' ? '30+ יום קדימה' : 'חודש מלא'}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => shiftMonth(-1)}
+                className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-700 transition-colors cursor-pointer"
+                aria-label="חודש קודם"
+              >
+                <ChevronRight className="w-4 h-4" />
+                <span className="hidden sm:inline">חודש קודם</span>
+              </button>
+
+              <select
+                aria-label="בחר חודש"
+                value={
+                  mode === 'month'
+                    ? `${monthCursor.year}-${monthCursor.month}`
+                    : `${todayDate.getFullYear()}-${todayDate.getMonth()}`
+                }
+                onChange={(e) => {
+                  const [y, m] = e.target.value.split('-').map(Number);
+                  jumpToMonth(y, m);
+                }}
+                className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-extrabold text-slate-900 cursor-pointer"
+              >
+                {monthOptions.map((opt) => (
+                  <option key={opt.key} value={opt.key}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                onClick={() => shiftMonth(1)}
+                className="flex items-center gap-1 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1.5 text-xs font-bold text-slate-700 transition-colors cursor-pointer"
+                aria-label="חודש הבא"
+              >
+                <span className="hidden sm:inline">חודש הבא</span>
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+
+              <button
+                type="button"
+                onClick={jumpToToday}
+                className="rounded-xl bg-slate-900 hover:bg-blue-600 px-3 py-1.5 text-xs font-bold text-white transition-colors cursor-pointer"
+              >
+                היום
+              </button>
+            </div>
+          </div>
+
           <div className="grid grid-cols-7 gap-1.5 mb-2 text-center text-xs font-extrabold text-slate-500">
             {WEEKDAYS_HE.map((wd) => (
               <div key={wd} className="py-1.5">
@@ -627,7 +711,7 @@ export const MonthlyPlannerPanel: React.FC = () => {
                       {cell.dayNum}
                     </span>
                     {(cell.dayNum === 1 || cell.iso === calendarDays[0]?.iso) && (
-                      <span className="text-[10px] font-bold text-slate-400 truncate">
+                      <span className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-extrabold text-blue-700 truncate">
                         {MONTHS_HE[cell.monthIdx]}
                       </span>
                     )}
