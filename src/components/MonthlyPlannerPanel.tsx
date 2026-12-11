@@ -710,15 +710,17 @@ export const MonthlyPlannerPanel: React.FC = () => {
                     >
                       {cell.dayNum}
                     </span>
-                    {(cell.dayNum === 1 || cell.iso === calendarDays[0]?.iso) && (
-                      <span className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-extrabold text-blue-700 truncate">
+                    {cell.dayNum === 1 || cell.iso === calendarDays[0]?.iso ? (
+                      <span className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-extrabold text-blue-700 whitespace-nowrap">
                         {MONTHS_HE[cell.monthIdx]}
                       </span>
-                    )}
-                    {!isPast && s && (
-                      <span className="hidden sm:inline text-[10px] font-semibold text-slate-400">
-                        {s.availableCount} פנויים
-                      </span>
+                    ) : (
+                      !isPast &&
+                      s && (
+                        <span className="hidden sm:inline text-[10px] font-semibold text-slate-400 whitespace-nowrap">
+                          {s.availableCount} פנויים
+                        </span>
+                      )
                     )}
                   </div>
 
